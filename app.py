@@ -15,7 +15,7 @@ st.set_page_config(
 )
 
 # ------------------------------------------------------------------------------
-# Styling CSS: Modern BI Executive Layout
+# Styling CSS: Modern BI Executive Layout (PowerBI / Looker Studio Grade)
 # ------------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -181,6 +181,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# Baris Filter dengan Label Rapi di Atas Setiap Kontrol
 f1, f2, f3, f4 = st.columns([1.2, 1.2, 1.2, 1.2])
 
 years_opt = ["Semua Tahun"] + [str(y) for y in sorted(df["Year"].dropna().unique())]
@@ -226,6 +227,7 @@ custs = sub["Customer Name"].nunique()
 aov = sub["Price"].mean()
 avg_ship = sub["Ship_Days"].mean()
 
+# Hitung pertumbuhan tahunan jika lebih dari 1 tahun dipilih
 yr_series = sub.groupby("Year")["Price"].sum().sort_index()
 if len(yr_series) >= 2 and yr_series.iloc[0] > 0:
     yoy_total = (yr_series.iloc[-1] - yr_series.iloc[0]) / yr_series.iloc[0] * 100
@@ -267,11 +269,16 @@ with k3:
     """, unsafe_allow_html=True)
 
 with k4:
+    aov_id = f"{aov:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    min_p = int(sub["Price"].min())
+    max_p = int(sub["Price"].max())
+    min_id = f"{min_p:,}".replace(",", ".")
+    max_id = f"{max_p:,}".replace(",", ".")
     st.markdown(f"""
     <div class="kpi-card kpi-accent-amber">
-        <div class="kpi-head"><span>AVERAGE ORDER VALUE</span></div>
-        <div class="kpi-val">{aov:,.0f}</div>
-        <div class="kpi-foot">Dominan: <span class="badge-neutral">{top_cat_name} ({top_cat_share:.0f}%)</span></div>
+        <div class="kpi-head"><span style="color:#D97706; font-weight:700;">AVG ORDER VALUE</span></div>
+        <div class="kpi-val">{aov_id}</div>
+        <div class="kpi-foot">Rentang harga {min_id} – {max_id}</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -337,36 +344,47 @@ with row2_c1:
 
 with row2_c2:
     with st.container(border=True):
-        yr_cat = sub.groupby(["Year", "Category"], as_index=False)["Price"].sum()
-        yr_cat["Year_str"] = yr_cat["Year"].astype(str)
-        fig_yr = px.bar(
-            yr_cat,
-            x="Year_str",
-            y=yr_cat["Price"] / 1e6,
-            color="Category",
-            barmode="stack",
-            color_discrete_map={
-                "Office Supplies": "#1E293B",
-                "Furniture": "#0D9488",
-                "Technology": "#2563EB"
-            },
-            labels={"Year_str": "", "y": "Revenue (Juta)", "Category": ""}
+        yr_combo = (
+            sub.groupby("Year", as_index=False)
+            .agg(Revenue=("Price", "sum"), Orders=("Customer ID", "count"))
+            .sort_values("Year")
         )
-        yr_tot = sub.groupby("Year", as_index=False)["Price"].sum().sort_values("Year")
-        fig_yr.add_trace(go.Scatter(
-            x=yr_tot["Year"].astype(str),
-            y=yr_tot["Price"] / 1e6,
-            mode="text",
-            text=yr_tot["Price"].apply(lambda x: f"<b>{x/1e6:.2f}M</b>"),
-            textposition="top center",
-            textfont=dict(size=10.5, color="#0F172A"),
-            showlegend=False,
-            hoverinfo="skip"
+        fig_yr = go.Figure()
+        fig_yr.add_trace(go.Bar(
+            x=yr_combo["Year"].astype(str),
+            y=yr_combo["Revenue"] / 1e6,
+            name="Total Revenue (Juta)",
+            marker_color="#1B365D",
+            width=0.45,
+            text=yr_combo["Revenue"].apply(lambda x: f"<b>{x/1e6:.2f}M</b>"),
+            textposition="inside",
+            insidetextanchor="middle",
+            textfont=dict(size=10.5, color="#FFFFFF"),
+            hovertemplate="<b>Tahun %{x}</b><br>Revenue: %{y:.2f}M<extra></extra>"
         ))
-        polish_chart(fig_yr, "Pertumbuhan Tahunan per Kategori", height=270)
+        fig_yr.add_trace(go.Scatter(
+            x=yr_combo["Year"].astype(str),
+            y=yr_combo["Orders"],
+            name="Jumlah Transaksi (Orders)",
+            yaxis="y2",
+            mode="lines+markers+text",
+            line=dict(color="#D97706", width=2.5),
+            marker=dict(size=7.5, color="#D97706"),
+            text=yr_combo["Orders"].apply(lambda x: f"<b>{x:,} ord</b>"),
+            textposition="top center",
+            textfont=dict(size=10, color="#B45309"),
+            hovertemplate="<b>Tahun %{x}</b><br>Orders: %{y:,}<extra></extra>"
+        ))
+        polish_chart(fig_yr, "Pertumbuhan Revenue & Volume Transaksi", height=270)
+        max_rev_m = max(yr_combo["Revenue"] / 1e6) if len(yr_combo) > 0 else 10
+        max_ord_v = max(yr_combo["Orders"]) if len(yr_combo) > 0 else 3500
         fig_yr.update_layout(
-            yaxis=dict(range=[0, max(yr_tot["Price"]/1e6)*1.22]),
-            legend=dict(orientation="h", yanchor="bottom", y=0.98, xanchor="right", x=1, font=dict(size=10))
+            showlegend=False,
+            yaxis=dict(title="Revenue (Juta)", range=[0, max_rev_m * 1.25],
+                       titlefont=dict(size=10, color="#1B365D"), tickfont=dict(size=9.5, color="#1B365D")),
+            yaxis2=dict(title="Orders", overlaying="y", side="right", showgrid=False,
+                        range=[0, max_ord_v * 1.32],
+                        titlefont=dict(size=10, color="#D97706"), tickfont=dict(size=9.5, color="#D97706"))
         )
         st.plotly_chart(fig_yr, use_container_width=True, config={"displayModeBar": False})
 
