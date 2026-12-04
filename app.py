@@ -188,7 +188,7 @@ st.markdown(
             <div class="exec-sub">Ringkasan Kinerja Penjualan, Produk &amp; Wilayah · Dataset <b>tabel_gabungan</b> (2014–2017)</div>
         </div>
         <div style="text-align:right; font-size:0.78rem; color:#CBD5E1;">
-            Data Analyst Assessment · La Ode Muhammad Aznur Syahfajar
+            Data Analyst Assessment · L.M. Aznur Syahfajar
         </div>
     </div>
 </div>
